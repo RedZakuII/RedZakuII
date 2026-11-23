@@ -20,8 +20,8 @@
 ;; extras to `my/extra-packages' from local.el.  On a new machine, run
 ;; M-x my/install-missing-packages once.
 (defvar my/core-packages
-  '(exec-path-from-shell magit flycheck markdown-mode olivetti org-modern org-roam
-    vertico orderless marginalia consult
+  '(exec-path-from-shell magit flycheck markdown-mode olivetti org-modern org-appear
+    org-cliplink org-roam vertico orderless marginalia consult embark embark-consult
     kotlin-mode go-mode yaml-mode dockerfile-mode jsonnet-mode groovy-mode ini-mode)
   "Packages the shared config uses.")
 
@@ -103,6 +103,11 @@ never breaks startup."
 (delete-selection-mode 1)            ; typing replaces the selection
 (when (fboundp 'which-key-mode)      ; key hints (built in since Emacs 30)
   (which-key-mode 1))
+(pixel-scroll-precision-mode 1)      ; smooth scrolling
+(context-menu-mode 1)                ; right-click menus in the GUI
+(winner-mode 1)                      ; undo window layouts: C-c <left>/<right>
+(add-hook 'prog-mode-hook #'display-line-numbers-mode)
+(add-hook 'prog-mode-hook #'electric-pair-mode)
 
 ;; Completion: vertico (vertical UI) + orderless (match words in any order)
 ;; + marginalia (annotations) + consult (better search/switch commands).
@@ -117,7 +122,10 @@ never breaks startup."
       (global-set-key (kbd "M-y")   #'consult-yank-pop) ; browse the kill ring
       (global-set-key (kbd "M-s l") #'consult-line)     ; search lines in this buffer
       (global-set-key (kbd "M-s g") #'consult-grep)     ; grep the project
-      (global-set-key (kbd "M-g i") #'consult-imenu))   ; jump to a function/heading
+      (global-set-key (kbd "M-g i") #'consult-imenu)    ; jump to a function/heading
+      (global-set-key (kbd "C-.")   #'embark-act)       ; act on anything at point
+      (with-eval-after-load 'consult
+        (require 'embark-consult)))
   (fido-vertical-mode 1))
 
 ;;;
@@ -132,6 +140,7 @@ never breaks startup."
       org-agenda-files '("~/org/inbox.org" "~/org/tasks.org"))
 
 (global-set-key (kbd "C-c c") 'org-capture)
+(global-set-key (kbd "C-c L") 'org-cliplink)  ; paste a URL as an org link with its title
 
 ;; Task workflow
 (setq org-todo-keywords
@@ -255,6 +264,10 @@ KEYS selects the capture template; nil shows the template menu."
         org-insert-heading-respect-content t)
   (add-hook 'org-mode-hook #'org-modern-mode)
   (add-hook 'org-agenda-finalize-hook #'org-modern-agenda))
+
+;; Emphasis markers (*bold*) show only while the cursor is on them
+(my/with-package org-appear
+  (add-hook 'org-mode-hook #'org-appear-mode))
 
 ;; Code blocks: run shell/python/elisp, and "<s TAB" style shortcuts
 (with-eval-after-load 'org
@@ -468,6 +481,13 @@ The format is guessed from the first non-blank character."
  kept-new-versions 6
  kept-old-versions 2
  version-control t)
+
+;; Auto-save files go out of the tree too (a stray #file# is noise)
+(let ((dir (expand-file-name "auto-save/" "~/.saves/")))
+  (make-directory dir t)
+  (setq auto-save-file-name-transforms `((".*" ,dir t))
+        auto-save-list-file-prefix (concat dir ".saves-")
+        tramp-auto-save-directory dir))
 
 ;;;
 ;;; Machine-specific settings (keep this last)

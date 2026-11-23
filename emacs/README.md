@@ -36,7 +36,7 @@ If `local.el` has an error, Emacs reports a warning and still starts.
 ## What lives where
 
 - **Shared (`init.el`)**: org setup and capture templates, the welcome page,
-  completion (vertico/consult), Markdown, Python (eglot if a language server is
+  completion (vertico/consult/embark), Markdown, Python (eglot if a language server is
   installed), JSON/XML pretty-printing on `C-c p`, theme and font choice.
 - **This work Mac (`local.el`)**: font size, the Claude Code integration
   (claude-code-ide + ghostel, with the pinned commit and the module

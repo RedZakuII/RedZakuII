@@ -10,3 +10,11 @@
            (fboundp 'native-comp-available-p)
            (native-comp-available-p))
   (setq native-comp-driver-options '("-mmacosx-version-min=15.0")))
+
+;; Packages occasionally emit benign compile-time warnings while being
+;; natively compiled (e.g. go-mode references optional lsp/eglot functions
+;; it never declares, and only calls them after checking they exist).  Log
+;; async compilation output to the *Async-native-compile-log* buffer
+;; instead of popping up *Warnings* at startup; failures still land in
+;; that buffer.
+(setq native-comp-async-report-warnings-errors 'silent)
