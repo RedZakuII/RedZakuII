@@ -270,21 +270,21 @@ KEYS selects the capture template; nil shows the template menu."
 (my/with-package org-appear
   (add-hook 'org-mode-hook #'org-appear-mode))
 
-;; Code blocks: run shell/python/elisp, and "<s TAB" style shortcuts
+;; Code blocks: run elisp/shell/python/common-lisp, and "<s TAB" shortcuts
 (with-eval-after-load 'org
   (org-babel-do-load-languages
    'org-babel-load-languages
-   '((emacs-lisp . t) (shell . t) (python . t)))
+   '((emacs-lisp . t) (shell . t) (python . t) (lisp . t)))
   (require 'org-tempo))
 
 ;; Common Lisp: SLY drives SBCL; org's #+begin_src lisp blocks run in its
 ;; persistent session.  Only enabled where sbcl and sly are both present.
+;; (lisp babel itself is loaded above; this only redirects eval to SLY.)
 (when (and (executable-find "sbcl") (locate-library "sly"))
   (setq inferior-lisp-program (executable-find "sbcl"))
   (with-eval-after-load 'org
     (require 'ob-lisp)
-    (setq org-babel-lisp-eval-fn #'sly-eval)
-    (org-babel-do-load-languages 'org-babel-load-languages '((lisp . t)))))
+    (setq org-babel-lisp-eval-fn #'sly-eval)))
 
 ;; Linked notes (org-roam): notes live in ~/org/roam/
 (setq org-roam-directory (file-truename (expand-file-name "roam" org-directory)))
