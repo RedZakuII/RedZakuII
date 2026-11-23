@@ -22,7 +22,8 @@
 (defvar my/core-packages
   '(exec-path-from-shell magit flycheck markdown-mode olivetti org-modern org-roam
     vertico orderless marginalia consult
-    kotlin-mode go-mode yaml-mode dockerfile-mode jsonnet-mode groovy-mode ini-mode)
+    kotlin-mode go-mode yaml-mode dockerfile-mode jsonnet-mode groovy-mode ini-mode
+    sly)
   "Packages the shared config uses.")
 
 (defvar my/extra-packages nil
@@ -262,6 +263,15 @@ KEYS selects the capture template; nil shows the template menu."
    'org-babel-load-languages
    '((emacs-lisp . t) (shell . t) (python . t)))
   (require 'org-tempo))
+
+;; Common Lisp: SLY drives SBCL; org's #+begin_src lisp blocks run in its
+;; persistent session.  Only enabled where sbcl and sly are both present.
+(when (and (executable-find "sbcl") (locate-library "sly"))
+  (setq inferior-lisp-program (executable-find "sbcl"))
+  (with-eval-after-load 'org
+    (require 'ob-lisp)
+    (setq org-babel-lisp-eval-fn #'sly-eval)
+    (org-babel-do-load-languages 'org-babel-load-languages '((lisp . t)))))
 
 ;; Linked notes (org-roam): notes live in ~/org/roam/
 (setq org-roam-directory (file-truename (expand-file-name "roam" org-directory)))
