@@ -1,6 +1,7 @@
 ;;; org-reminders-batch.el --- org alerts while Emacs is not running  -*- lexical-binding: t; -*-
 
-;; Run by org-reminders-check (via launchd) as:
+;; Run by org-reminders-check (via launchd on macOS, a systemd user timer on
+;; Linux) as:
 ;;   Emacs --batch -Q -l org-reminders-batch.el -f my/rb-run
 ;; It mirrors what init.el does inside a running Emacs: timed items alert about
 ;; 15 minutes before and again when due, and overdue/due-today items are
@@ -48,10 +49,26 @@
         (delete-file f)))))
 
 (defun my/rb-notify (title message)
-  (call-process "osascript" nil nil nil
-                "-e" "on run argv"
-                "-e" "display notification (item 1 of argv) with title (item 2 of argv)"
-                "-e" "end run" message title))
+  "Show MESSAGE as a desktop notification titled TITLE.
+macOS: osascript.  Linux/KDE: the D-Bus notification service (built in),
+else notify-send, else kdialog.  Falls through if one fails."
+  (cond
+   ((eq system-type 'darwin)
+    (call-process "osascript" nil nil nil
+                  "-e" "on run argv"
+                  "-e" "display notification (item 1 of argv) with title (item 2 of argv)"
+                  "-e" "end run" message title))
+   (t
+    (or (ignore-errors
+          (require 'notifications)
+          (notifications-notify :title title :body message :app-name "Emacs org")
+          t)
+        (and (executable-find "notify-send")
+             (eq 0 (call-process "notify-send" nil nil nil title message)))
+        (and (executable-find "kdialog")
+             (eq 0 (call-process "kdialog" nil nil nil "--title" title
+                                 "--passivepopup" message "10")))
+        (message "%s: %s" title message)))))
 
 (defun my/rb-clean (text)
   (replace-regexp-in-string

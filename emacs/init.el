@@ -231,7 +231,8 @@ KEYS selects the capture template; nil shows the template menu."
 
 ;;; Reminders and alerts
 ;;;
-;; These work only while Emacs is running.
+;; These work only while Emacs is running (reminders/ adds a background check
+;; for when it isn't).
 ;;  - Items with a clock time (SCHEDULED/DEADLINE: <2026-12-15 Tue 09:30>) get a
 ;;    notification 15 minutes before and again 5 minutes before (built-in `appt').
 ;;  - Overdue and due-today items are summarised once at startup and daily at 09:00.
@@ -247,8 +248,18 @@ KEYS selects the capture template; nil shows the template menu."
                   "-e" "on run argv"
                   "-e" "display notification (item 1 of argv) with title (item 2 of argv)"
                   "-e" "end run" message title))
-   ((executable-find "notify-send")
-    (call-process "notify-send" nil 0 nil title message))))
+   ;; Linux/KDE: the D-Bus notification service (built in, no extra package),
+   ;; then notify-send, then kdialog.  Falls through if one is unavailable.
+   (t
+    (or (ignore-errors
+          (require 'notifications)
+          (notifications-notify :title title :body message :app-name "Emacs org")
+          t)
+        (and (executable-find "notify-send")
+             (eq 0 (call-process "notify-send" nil nil nil title message)))
+        (and (executable-find "kdialog")
+             (eq 0 (call-process "kdialog" nil nil nil "--title" title
+                                 "--passivepopup" message "10")))))))
 
 (defun my/appt-notify (minutes-left _new-time msg)
   "Notify about an upcoming appointment (the `appt' display function)."

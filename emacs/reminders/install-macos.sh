@@ -1,6 +1,6 @@
 #!/bin/sh
 # Install (or with --uninstall, remove) the launch agent that sends org alerts
-# while Emacs is closed.  macOS only.  The plist is generated here so it
+# while Emacs is closed.  macOS only (Linux: install-linux.sh).  The plist is generated here so it
 # contains this machine's paths and nothing is committed with them.
 set -eu
 label=local.org-reminders

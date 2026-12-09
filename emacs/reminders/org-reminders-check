@@ -1,0 +1,19 @@
+#!/bin/sh
+# Called every couple of minutes (launchd on macOS, a systemd user timer on
+# Linux).  If a running GUI Emacs with its server is up it handles alerts
+# itself, so do nothing; otherwise run a short batch Emacs that sends any
+# due alerts.
+here=$(cd "$(dirname "$0")" && pwd)
+if [ -n "${EMACS_APP:-}" ]; then                      # explicit override (tests)
+  emacs="$EMACS_APP/Emacs"; client="$EMACS_APP/bin/emacsclient"
+elif [ "$(uname)" = Darwin ]; then
+  app=/Applications/Emacs.app/Contents/MacOS
+  emacs="$app/Emacs"; client="$app/bin/emacsclient"
+else
+  emacs=$(command -v emacs || true); client=$(command -v emacsclient || true)
+fi
+[ -x "${emacs:-}" ] || { echo "Emacs not found (${emacs:-none})" >&2; exit 1; }
+if [ -x "${client:-}" ] && "$client" --timeout=5 --eval t >/dev/null 2>&1; then
+  exit 0
+fi
+exec "$emacs" --batch -Q -l "$here/org-reminders-batch.el" -f my/rb-run

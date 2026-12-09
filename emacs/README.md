@@ -36,17 +36,26 @@ If `local.el` has an error, Emacs reports a warning and still starts.
 ## Reminders and alerts
 
 `init.el` handles these inside a running Emacs: repeaters, `C-c c r` reminder
-capture, timed alerts (via `appt`) and a daily due-items summary.
+capture, timed alerts (via `appt`) and a daily due-items summary. Notifications
+go through `osascript` on macOS; on Linux/KDE through Emacs' built-in D-Bus
+notifications, then `notify-send`, then `kdialog`.
 
-**macOS only, optional:** `macos/install-reminders.sh` installs a launch agent
-(`local.org-reminders`, every 2 minutes) that sends the same alerts while Emacs
-is *closed*. If the GUI Emacs server is running it does nothing, so there are
-no duplicates. It watches `~/org/inbox.org` and `~/org/tasks.org` (edit
-`my/rb-files` in `macos/org-reminders-batch.el` if that changes). Alerts it
-has sent are remembered in `~/.local/state/org-reminders/`; its log is
-`~/Library/Logs/org-reminders.log`. Remove it with
-`macos/install-reminders.sh --uninstall`. It fires within a couple of minutes
-of the 15-minute mark and of the due time, not to the second.
+**Optional, per machine:** `reminders/` sends the same alerts while Emacs is
+*closed*. It checks every 2 minutes and does nothing if the GUI Emacs server is
+running, so there are no duplicates.
+
+| | macOS | Linux (KDE, GNOME, ...) |
+|---|---|---|
+| Install | `reminders/install-macos.sh` | `reminders/install-linux.sh` |
+| Mechanism | launchd agent `local.org-reminders` | systemd user timer `org-reminders.timer` |
+| Log | `~/Library/Logs/org-reminders.log` | `journalctl --user -u org-reminders` |
+| Remove | add `--uninstall` | add `--uninstall` |
+
+It watches `~/org/inbox.org` and `~/org/tasks.org` (edit `my/rb-files` in
+`reminders/org-reminders-batch.el` if that changes) and remembers what it has
+sent in `~/.local/state/org-reminders/`. Alerts fire within a couple of minutes
+of the 15-minute mark and of the due time, not to the second. Needs `emacs` and
+`emacsclient` on `PATH` on Linux. The Linux installer needs systemd.
 
 ## What lives where
 
