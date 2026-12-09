@@ -126,7 +126,7 @@ never breaks startup."
       (global-set-key (kbd "M-g i") #'consult-imenu)    ; jump to a function/heading
       (global-set-key (kbd "C-.")   #'embark-act)       ; act on anything at point
       (with-eval-after-load 'consult
-        (require 'embark-consult)))
+        (my/with-package embark-consult (require 'embark-consult))))
   (fido-vertical-mode 1))
 
 ;;;
