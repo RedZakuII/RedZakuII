@@ -170,6 +170,9 @@ never breaks startup."
         ("s" "Slack follow-up" entry (file "~/org/inbox.org")
          "* TODO Follow up: %^{Topic} :slack:\n  %U\n  Where: %^{Channel or person}\n  %?"
          :empty-lines 1)
+        ;; Reminder: asks for a date and time; the alert code below fires it.
+        ("r" "Reminder" entry (file "~/org/inbox.org")
+         "* TODO %^{Remind me about}\n  SCHEDULED: %^T\n  %?" :empty-lines 1)
         ;; Whatever is on the clipboard, quoted (the hotkey script uses this one).
         ;; %c = newest kill-ring entry, which Emacs keeps in sync with the system
         ;; clipboard (%x reads the X11 clipboard and returns nothing on macOS).
@@ -221,6 +224,91 @@ KEYS selects the capture template; nil shows the template menu."
       '(("n" "Agenda and NEXT actions"
          ((agenda "")
           (todo "NEXT")))))
+
+;; Finished items shouldn't keep showing up (or alerting) in the agenda.
+(setq org-agenda-skip-scheduled-if-done t
+      org-agenda-skip-deadline-if-done t)
+
+;;; Reminders and alerts
+;;;
+;; These work only while Emacs is running.
+;;  - Items with a clock time (SCHEDULED/DEADLINE: <2026-12-15 Tue 09:30>) get a
+;;    notification 15 minutes before and again 5 minutes before (built-in `appt').
+;;  - Overdue and due-today items are summarised once at startup and daily at 09:00.
+;;  - Recurrence is a repeater in the timestamp, e.g. <2026-12-15 Tue 09:30 +1w>.
+
+(defun my/notify (title message)
+  "Show MESSAGE as a desktop notification titled TITLE (and in the echo area)."
+  (message "%s: %s" title message)
+  (cond
+   ((and (eq system-type 'darwin) (executable-find "osascript"))
+    ;; Arguments are passed as argv, so quotes in MESSAGE can't break the script.
+    (call-process "osascript" nil 0 nil
+                  "-e" "on run argv"
+                  "-e" "display notification (item 1 of argv) with title (item 2 of argv)"
+                  "-e" "end run" message title))
+   ((executable-find "notify-send")
+    (call-process "notify-send" nil 0 nil title message))))
+
+(defun my/appt-notify (minutes-left _new-time msg)
+  "Notify about an upcoming appointment (the `appt' display function)."
+  (let ((mins (if (listp minutes-left) minutes-left (list minutes-left)))
+        (msgs (if (listp msg) (copy-sequence msg) (list msg))))
+    (cl-loop for m in mins
+             for text = (replace-regexp-in-string
+                         "\\`\\(?:[0-9]\\{1,2\\}:[0-9]\\{2\\} +\\)?\\(?:\\(?:TODO\\|NEXT\\|WAITING\\) +\\)?" ""
+                         (substring-no-properties (format "%s" (pop msgs))))
+             do (my/notify "Reminder"
+                           (if (equal (format "%s" m) "0")
+                               (format "Now: %s" text)
+                             (format "In %s min: %s" m text))))))
+
+(defun my/org-agenda-files-existing ()
+  "The entries of `org-agenda-files' that exist on this machine."
+  (seq-filter #'file-exists-p (mapcar #'expand-file-name org-agenda-files)))
+
+(defun my/appt-rebuild ()
+  "Rebuild the appointment list from the agenda files, quietly."
+  (when (my/org-agenda-files-existing)
+    (let ((inhibit-message t))
+      (ignore-errors (org-agenda-to-appt t)))))
+
+(defun my/org-due-summary ()
+  "Notify with a count of open items that are overdue or due/scheduled today."
+  (interactive)
+  (let ((org-agenda-files (my/org-agenda-files-existing))
+        (titles nil))
+    (when org-agenda-files
+      (dolist (kind '("DEADLINE" "SCHEDULED"))
+        (org-map-entries
+         (lambda () (push (org-get-heading t t t t) titles))
+         (format "%s<=\"<today>\"/TODO|NEXT|WAITING" kind)
+         'agenda))
+      (setq titles (delete-dups (nreverse titles)))
+      (when titles
+        (my/notify (format "%d due or overdue" (length titles))
+                   (mapconcat #'identity (seq-take titles 3) "; "))))))
+
+(with-eval-after-load 'org
+  (require 'appt)
+  (setq appt-message-warning-time 15
+        appt-display-interval 10          ; the 15-min alert, then one at 5
+        appt-display-mode-line nil
+        appt-display-format 'window
+        appt-disp-window-function #'my/appt-notify
+        appt-delete-window-function #'ignore)
+  (appt-activate 1)
+  (my/appt-rebuild)
+  ;; Pick up edits as soon as an agenda file is saved, and refresh every night.
+  (add-hook 'after-save-hook
+            (lambda ()
+              (when (and buffer-file-name
+                         (member (file-truename buffer-file-name)
+                                 (mapcar #'file-truename (my/org-agenda-files-existing))))
+                (my/appt-rebuild))))
+  (run-at-time "00:05" (* 24 60 60) #'my/appt-rebuild)
+  (run-at-time "09:00" (* 24 60 60) #'my/org-due-summary)
+  (run-at-time 5 nil #'my/org-due-summary))
 
 ;; New draft (letter/proposal): prompts for a title, makes ~/org/drafts/<slug>.org
 (defun my/org-new-draft (title)

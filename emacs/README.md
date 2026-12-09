@@ -33,6 +33,21 @@ Anything machine- or employer-specific belongs in the untracked `local.el`.
 
 If `local.el` has an error, Emacs reports a warning and still starts.
 
+## Reminders and alerts
+
+`init.el` handles these inside a running Emacs: repeaters, `C-c c r` reminder
+capture, timed alerts (via `appt`) and a daily due-items summary.
+
+**macOS only, optional:** `macos/install-reminders.sh` installs a launch agent
+(`local.org-reminders`, every 2 minutes) that sends the same alerts while Emacs
+is *closed*. If the GUI Emacs server is running it does nothing, so there are
+no duplicates. It watches `~/org/inbox.org` and `~/org/tasks.org` (edit
+`my/rb-files` in `macos/org-reminders-batch.el` if that changes). Alerts it
+has sent are remembered in `~/.local/state/org-reminders/`; its log is
+`~/Library/Logs/org-reminders.log`. Remove it with
+`macos/install-reminders.sh --uninstall`. It fires within a couple of minutes
+of the 15-minute mark and of the due time, not to the second.
+
 ## What lives where
 
 - **Shared (`init.el`)**: org setup and capture templates, the welcome page,

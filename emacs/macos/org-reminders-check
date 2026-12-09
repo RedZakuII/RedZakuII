@@ -1,0 +1,11 @@
+#!/bin/sh
+# Called by launchd every couple of minutes.  If the GUI Emacs (and its server)
+# is running it handles alerts itself, so do nothing; otherwise run a short
+# batch Emacs that sends any due alerts.
+here=$(cd "$(dirname "$0")" && pwd)
+app="${EMACS_APP:-/Applications/Emacs.app/Contents/MacOS}"
+[ -x "$app/Emacs" ] || { echo "Emacs not found at $app" >&2; exit 1; }
+if "$app/bin/emacsclient" --timeout=5 --eval t >/dev/null 2>&1; then
+  exit 0
+fi
+exec "$app/Emacs" --batch -Q -l "$here/org-reminders-batch.el" -f my/rb-run
