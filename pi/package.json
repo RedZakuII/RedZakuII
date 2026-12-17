@@ -1,0 +1,10 @@
+{
+  "name": "pi-workbench",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Pi prompts, helper scripts and the workbench extension (protected paths, checkpoints, Org briefing)",
+  "pi": {
+    "extensions": ["./extensions/workbench/index.ts"],
+    "prompts": ["./prompts/*.md"]
+  }
+}
