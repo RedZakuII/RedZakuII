@@ -25,6 +25,14 @@ test("looksMutating flags file-changing commands", () => {
 		"unzip -q x.zip",
 		"echo \"$(date)\" > log.txt",
 		"printf 'x\n' | tee \"my file.txt\"",
+		"tar czf x.tgz ~/org",
+		"tar xf x.tar -C /tmp",
+		"tar --create --file=x.tgz .",
+		"unzip x.zip",
+		"unzip -d out x.zip",
+		"7z x x.7z",
+		"7z a x.7z dir",
+		"gunzip x.gz",
 	]) {
 		assert.equal(looksMutating(command), true, command);
 	}
@@ -47,6 +55,15 @@ test("looksMutating passes read-only commands", () => {
 		"git log --oneline --grep=\"rm -rf everything > /dev/null\" | cat",
 		"echo 'a > b' && echo \"touch x\"",
 		"echo \"cp: skipped\" | grep -c skipped",
+		// Listing or testing an archive reads it.
+		"tar tzf ~/.pi/agent/archive/before-pi-package.tar.gz",
+		"tar -tvf x.tar | head",
+		"tar --version",
+		"unzip -l x.zip",
+		"unzip -t x.zip",
+		"unzip -p x.zip notes.txt",
+		"7z l x.7z",
+		"7z t x.7z",
 	]) {
 		assert.equal(looksMutating(command), false, command);
 	}

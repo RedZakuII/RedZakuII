@@ -36,10 +36,52 @@ const MUTATING: RegExp[] = [
 	/\b(?:sed|perl|gawk)\b[^|;&]*\s-[a-zA-Z]*i[a-zA-Z]*\b/, // in-place editing
 	/\b(?:git|hg|svn)\s+(?:-C\s+\S+\s+)?(?:apply|am|checkout|switch|restore|stash|merge|rebase|reset|pull|commit|add|rm|mv|revert|cherry-pick|clean|init|clone)\b/,
 	/\b(?:npm|pnpm|yarn|pip|pip3|uv|cargo|go)\s+(?:install|add|i|update|up|upgrade|remove|rm|uninstall|init|link|dedupe|get)\b/,
-	new RegExp(`${COMMAND}(?:tar|unzip|7z|gunzip)\\s`),
+	new RegExp(`${COMMAND}gunzip\\s`), // always rewrites the file it names
 	new RegExp(`${COMMAND}emacs(?:client)?\\s`), // can save or append through the running instance
 	/\b(?:python[0-9.]*|node|ruby|perl|php)\b.*(?:\S+\.(?:py|js|mjs|cjs|rb|pl|php)\b|-c\b|--eval\b|-e\b)/,
 ];
+
+/**
+ * The option words at the start of ARGS. With DASHLESS-FIRST, the first word
+ * may be a tar option group written without its dash (czf, tvf). Short
+ * options come back joined ("tvf"), long ones as written ("--list").
+ */
+function leadingOptions(words: string[], dashlessFirst: boolean): { short: string; long: string[] } {
+	const short: string[] = [];
+	const long: string[] = [];
+	for (let index = 0; index < words.length; index++) {
+		const word = words[index];
+		if (word.startsWith("--")) long.push(word);
+		else if (word.startsWith("-") && word.length > 1) short.push(word.slice(1).split("=")[0]);
+		else if (index === 0 && dashlessFirst && /^[A-Za-z]{1,6}$/.test(word)) short.push(word);
+		else break;
+	}
+	return { short: short.join(""), long };
+}
+
+/**
+ * tar, unzip and 7z change files only with a write mode (create, append,
+ * update, extract, add, delete). Listing, testing or printing is read-only:
+ * tar -tvf, unzip -l, 7z l. Anything else counts as a write.
+ */
+function archiveWrites(command: string): boolean {
+	const match = new RegExp(`${COMMAND}(tar|unzip|7z)\\s([^;&|]*)`).exec(command);
+	if (!match) return false;
+	const [, tool, args] = match;
+	const words = args.trim().split(/\s+/).filter(Boolean);
+	const { short, long } = leadingOptions(words, tool === "tar");
+	if (long.includes("--version") || long.includes("--help")) return false;
+	if (tool === "tar") {
+		const writes = /[cruxA]/.test(short) || long.some((option) => /create|append|update|extract|delete|diff/.test(option));
+		const lists = short.includes("t") || long.includes("--list");
+		return writes || !lists;
+	}
+	if (tool === "unzip") {
+		return /[xd]/.test(short) || !/[lptv]/.test(short);
+	}
+	const subcommand = words[0] ?? "";
+	return subcommand !== "" && !/^[lti]$/.test(subcommand);
+}
 
 /** True when a shell command looks like it changes files, so a checkpoint should precede it. */
 export function looksMutating(command: string): boolean {
@@ -48,7 +90,7 @@ export function looksMutating(command: string): boolean {
 	// Quoted strings are data, not commands: echo "rm -rf", git commit -m "add > remove",
 	// echo "cli.md: install". A redirect inside "$(...)" is missed; accepted.
 	const bare = text.replace(/'[^'\n]*'|"(?:[^"\\\n]|\\.)*"/g, '""');
-	return HEREDOC.test(text) || MUTATING.some((pattern) => pattern.test(bare));
+	return HEREDOC.test(text) || MUTATING.some((pattern) => pattern.test(bare)) || archiveWrites(bare);
 }
 
 export type EnsureStatus = "created" | "reused" | "skipped";
