@@ -33,6 +33,13 @@ test("looksMutating flags file-changing commands", () => {
 		"7z x x.7z",
 		"7z a x.7z dir",
 		"gunzip x.gz",
+		"sudo rm -rf build",
+		"FOO=1 rm x",
+		"for f in *.tmp; do rm \"$f\"; done",
+		"find . -name x -exec rm {} +",
+		"find . -name '*.tmp' -print0 | xargs -0 rm",
+		"/usr/bin/install -m 644 a b",
+		"time cp a b",
 	]) {
 		assert.equal(looksMutating(command), true, command);
 	}
@@ -64,6 +71,15 @@ test("looksMutating passes read-only commands", () => {
 		"unzip -p x.zip notes.txt",
 		"7z l x.7z",
 		"7z t x.7z",
+		// Only a command's program word counts; a path or argument named like a tool is data.
+		"git diff -- emacs | sed -n '1,120p'",
+		"grep -rn install .",
+		"ls -la ~/org/install",
+		"cat notes.txt | grep -c rm",
+		"man rm",
+		"echo done && ls",
+		"find . -name '*.org' -exec cat {} +",
+		"time ls -la",
 	]) {
 		assert.equal(looksMutating(command), false, command);
 	}

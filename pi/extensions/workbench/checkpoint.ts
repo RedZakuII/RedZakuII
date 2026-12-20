@@ -9,6 +9,8 @@
  * session, that ref is reused instead of adding another. Nothing here restores.
  */
 
+import { basename } from "node:path";
+
 export interface ExecResult {
 	stdout: string;
 	stderr: string;
@@ -23,23 +25,46 @@ export interface ExecOptions {
 
 export type Exec = (command: string, args: string[], options?: ExecOptions) => Promise<ExecResult>;
 
-/** A word in command position: at the start or right after a separator, then a blank. */
-const COMMAND = "(?:^|[\\s;&|])";
-
 /** A here-document, often feeding a script or a file. Checked on the raw command: its body is not quoted. */
 const HEREDOC = /<<-?\s*['"]?[A-Za-z_]/;
 
+/** Patterns that apply to the whole command, quotes already removed. */
 const MUTATING: RegExp[] = [
 	/(?:^|[^0-9&])>{1,2}\s*(?!\/dev\/null|[(\]]|&)(?=\S)/, // > and >> to a target other than /dev/null
 	/&>>?\s*(?!\/dev\/null)(?=\S)/,
-	new RegExp(`${COMMAND}(?:tee|sponge|patch|rm|mv|cp|ln|touch|mkdir|rmdir|install|truncate|fallocate|chmod|chown|dd|shred)\\s`),
 	/\b(?:sed|perl|gawk)\b[^|;&]*\s-[a-zA-Z]*i[a-zA-Z]*\b/, // in-place editing
 	/\b(?:git|hg|svn)\s+(?:-C\s+\S+\s+)?(?:apply|am|checkout|switch|restore|stash|merge|rebase|reset|pull|commit|add|rm|mv|revert|cherry-pick|clean|init|clone)\b/,
 	/\b(?:npm|pnpm|yarn|pip|pip3|uv|cargo|go)\s+(?:install|add|i|update|up|upgrade|remove|rm|uninstall|init|link|dedupe|get)\b/,
-	new RegExp(`${COMMAND}gunzip\\s`), // always rewrites the file it names
-	new RegExp(`${COMMAND}emacs(?:client)?\\s`), // can save or append through the running instance
 	/\b(?:python[0-9.]*|node|ruby|perl|php)\b.*(?:\S+\.(?:py|js|mjs|cjs|rb|pl|php)\b|-c\b|--eval\b|-e\b)/,
 ];
+
+/** Programs that change the files they are given. Only the program word of a command counts. */
+const FILE_OPS = new Set([
+	"tee", "sponge", "patch", "rm", "mv", "cp", "ln", "touch", "mkdir", "rmdir", "install",
+	"truncate", "fallocate", "chmod", "chown", "dd", "shred", "gunzip",
+	"emacs", "emacsclient", // can save or append through the running instance
+]);
+
+/** What may stand in front of a program: sudo, env, loop keywords, variable assignments. */
+const LEADS = /^(?:(?:sudo|do|then|else|time|exec|nohup|command|builtin|nice|if|while|until|env|[A-Za-z_][A-Za-z0-9_]*=\S*)\s+)*/;
+
+/** The program that find runs for each file: find . -name x -exec rm {} + */
+const FIND_RUNS = /-(?:exec|execdir|ok|okdir)\s+(\S+)/;
+
+interface SimpleCommand {
+	program: string;
+	args: string;
+}
+
+/** The program word and arguments of each simple command in TEXT, quotes already removed. */
+function simpleCommands(text: string): SimpleCommand[] {
+	const commands: SimpleCommand[] = [];
+	for (const part of text.split(/&&|\|\||;|\n|\||[(){}]/)) {
+		const match = /^(\S+)\s*(.*)$/.exec(part.trim().replace(LEADS, "").trim());
+		if (match) commands.push({ program: basename(match[1]), args: match[2] });
+	}
+	return commands;
+}
 
 /**
  * The option words at the start of ARGS. With DASHLESS-FIRST, the first word
@@ -64,10 +89,8 @@ function leadingOptions(words: string[], dashlessFirst: boolean): { short: strin
  * update, extract, add, delete). Listing, testing or printing is read-only:
  * tar -tvf, unzip -l, 7z l. Anything else counts as a write.
  */
-function archiveWrites(command: string): boolean {
-	const match = new RegExp(`${COMMAND}(tar|unzip|7z)\\s([^;&|]*)`).exec(command);
-	if (!match) return false;
-	const [, tool, args] = match;
+function archiveWrites(tool: string, args: string): boolean {
+	if (tool !== "tar" && tool !== "unzip" && tool !== "7z") return false;
 	const words = args.trim().split(/\s+/).filter(Boolean);
 	const { short, long } = leadingOptions(words, tool === "tar");
 	if (long.includes("--version") || long.includes("--help")) return false;
@@ -83,14 +106,24 @@ function archiveWrites(command: string): boolean {
 	return subcommand !== "" && !/^[lti]$/.test(subcommand);
 }
 
-/** True when a shell command looks like it changes files, so a checkpoint should precede it. */
+/**
+ * True when a shell command looks like it changes files, so a checkpoint
+ * should precede it. Only a command's program word makes it a file operation:
+ * `git diff -- emacs` is not Emacs, `grep install` is not an install.
+ */
 export function looksMutating(command: string): boolean {
 	// Discard the common noise forms first so they cannot match the redirect rule.
 	const text = command.replace(/\d?>>?\s*\/dev\/null/g, "");
 	// Quoted strings are data, not commands: echo "rm -rf", git commit -m "add > remove",
 	// echo "cli.md: install". A redirect inside "$(...)" is missed; accepted.
 	const bare = text.replace(/'[^'\n]*'|"(?:[^"\\\n]|\\.)*"/g, '""');
-	return HEREDOC.test(text) || MUTATING.some((pattern) => pattern.test(bare)) || archiveWrites(bare);
+	if (HEREDOC.test(text) || MUTATING.some((pattern) => pattern.test(bare))) return true;
+	for (const { program, args } of simpleCommands(bare)) {
+		// xargs and find -exec run a second program; that one decides as well.
+		const runs = program === "xargs" ? args.split(/\s+/).find((word) => word && !word.startsWith("-")) : FIND_RUNS.exec(args)?.[1];
+		if (FILE_OPS.has(program) || (runs !== undefined && FILE_OPS.has(basename(runs))) || archiveWrites(program, args)) return true;
+	}
+	return false;
 }
 
 export type EnsureStatus = "created" | "reused" | "skipped";
