@@ -13,6 +13,7 @@ Anything machine- or employer-specific belongs in the untracked `local.el`.
 | `init.el` | yes (symlinked) | The shared config. Works on macOS and Linux, with or without any given package installed. |
 | `early-init.el` | yes (symlinked) | Runs before `init.el`. Contains a macOS-only native-compilation workaround (guarded, so it does nothing elsewhere). |
 | `local.example.el` | yes (symlinked) | Template for `local.el`. |
+| `pi-workbench.el` | yes (symlinked) | Helpers for the Pi coding agent on a machine that runs Pilish: Org capture and reminders through the running Emacs, chat styling, and the agenda brief its extension reads. `local.el` loads it (see `local.example.el`). |
 | `local.el` | **no** | This machine's settings: screen size, work-only tools, OS quirks. Loaded last, so it overrides anything in `init.el`. |
 | `custom.el` | **no** | Emacs' Custom state (saved themes, installed-package list). Per-machine, so not shared. |
 

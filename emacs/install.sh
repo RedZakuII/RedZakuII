@@ -5,7 +5,7 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 dest="${EMACS_DIR:-$HOME/.emacs.d}"
 mkdir -p "$dest"
-for f in init.el early-init.el local.example.el; do
+for f in init.el early-init.el local.example.el pi-workbench.el; do
   target="$dest/$f"
   if [ -L "$target" ] && [ "$(readlink "$target")" = "$here/$f" ]; then
     echo "ok       $f"

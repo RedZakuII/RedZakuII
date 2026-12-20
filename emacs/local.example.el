@@ -48,6 +48,12 @@
 ;;
 ;; (defalias 'pi 'pilish)
 ;; (global-set-key (kbd "C-c C-'") #'pilish)   ; C-u: start a named session
+;;
+;; pi-workbench.el (linked by install.sh) holds the helpers Pi's prompts call:
+;; Org capture and reminders through the running Emacs, chat styling, and the
+;; agenda brief its extension reads.  Load it on a machine that uses Pilish:
+;;
+;; (load (expand-file-name "pi-workbench.el" user-emacs-directory) t)
 
 ;;; Other things that typically belong here ---------------------------------
 ;; - OS quirks, e.g. (when (eq system-type 'gnu/linux) ...)
