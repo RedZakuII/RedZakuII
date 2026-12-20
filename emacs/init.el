@@ -23,7 +23,7 @@
   '(exec-path-from-shell magit flycheck markdown-mode olivetti org-modern org-appear
     org-cliplink org-roam vertico orderless marginalia consult embark embark-consult
     kotlin-mode go-mode yaml-mode dockerfile-mode jsonnet-mode groovy-mode ini-mode
-    sly)
+    sly beancount-mode)
   "Packages the shared config uses.")
 
 (defvar my/extra-packages nil
@@ -136,6 +136,7 @@ never breaks startup."
 ;;          ~/org/tasks.org   organized tasks (shown in the agenda)
 ;;          ~/org/ideas.org   thoughts and ideas
 ;;          ~/org/drafts/     one file per letter/proposal (C-c d)
+;;          ~/org/books/      business books (beancount): ledger, reports, cheatsheet (C-c b)
 (setq org-directory "~/org/"
       org-default-notes-file "~/org/inbox.org"
       org-agenda-files '("~/org/inbox.org" "~/org/tasks.org"))
@@ -178,7 +179,12 @@ never breaks startup."
         ;; clipboard (%x reads the X11 clipboard and returns nothing on macOS).
         ("c" "Clipboard" entry (file "~/org/inbox.org")
          "* TODO %?\n  %U\n  #+begin_quote\n  %c\n  #+end_quote"
-         :empty-lines 1)))
+         :empty-lines 1)
+        ;; An expense for the books: asks for the details, then shows the new
+        ;; beancount entry at the end of ~/org/books/main.beancount.
+        ;; C-c C-c keeps it, C-c C-k throws it away.  See books/CHEATSHEET.org.
+        ("b" "Bookkeeping: expense" plain (file "~/org/books/main.beancount")
+         "%(my/books-expense-transaction)" :empty-lines 1)))
 
 ;; Quick capture from anywhere: `emacsclient --eval (my/org-capture-frame "c")'
 ;; asks this running Emacs to open a small capture frame, which closes when done.
@@ -391,13 +397,133 @@ KEYS selects the capture template; nil shows the template menu."
 (global-set-key (kbd "C-c n i") #'org-roam-node-insert)
 (global-set-key (kbd "C-c n l") #'org-roam-buffer-toggle)
 (global-set-key (kbd "C-c n c") #'org-roam-capture)
-(with-eval-after-load 'org-roam
+;; Load org-roam eagerly: following `id:' links goes through `org-roam-id-find'
+;; (an advice on `org-id-find'), which only exists once org-roam is loaded.
+;; Loaded lazily, links to roam notes fail in any fresh session with
+;; "Cannot find entry with ID", falling back to the sparse `org-id-locations'.
+(my/with-package org-roam
+  (require 'org-roam)
   (org-roam-db-autosync-mode 1))
 
 ;; Start on the welcome page / cheatsheet
 (let ((welcome (expand-file-name "welcome.org" org-directory)))
   (when (file-exists-p welcome)
     (setq initial-buffer-choice welcome)))
+
+;;;
+;;; Bookkeeping (beancount): plain-text double-entry books in ~/org/books/
+;;;
+;; ~/org/books/CHEATSHEET.org explains the workflow.  main.beancount is the
+;; ledger: C-c C-l checks it, C-c C-q queries it, C-c C-v opens fava (a web
+;; dashboard), C-c b opens it.  books.org holds the reports (C-c C-c on a
+;; block).  C-c c b records an expense: the capture template above calls
+;; `my/books-expense-transaction', which asks for the details in the order of
+;; the tax checklist and writes a balanced entry at the end of the ledger.
+;;
+;; The tools are per-user pipx installs:  pipx install beancount beanquery fava
+;; pipx puts them in ~/.local/bin, which a GUI-launched Emacs may not see.
+(let ((bin (expand-file-name "~/.local/bin")))
+  (when (and (file-directory-p bin) (not (member bin exec-path)))
+    (add-to-list 'exec-path bin)
+    (setenv "PATH" (concat bin path-separator (getenv "PATH")))))
+
+(defvar my/books-directory (expand-file-name "books" org-directory)
+  "Where the ledger (main.beancount), the reports (books.org) and the
+cheatsheet (CHEATSHEET.org) live.")
+
+(defun my/books-ledger ()
+  "The ledger file; add a section for the current year when it has rolled over."
+  (let ((file (expand-file-name "main.beancount" my/books-directory)))
+    (with-current-buffer (find-file-noselect file)
+      (save-excursion
+        (goto-char (point-max))
+        (let ((last (when (save-excursion
+                       (re-search-backward "^\\([0-9]\\{4\\}\\)-[0-9][0-9]-[0-9][0-9] " nil t))
+                     (string-to-number (match-string 1))))
+              (year (string-to-number (format-time-string "%Y"))))
+          (when (and last (< last year))
+            (insert (format "\n;; %s\n;; %d\n;; %s\n"
+                            (make-string 66 ?-) year (make-string 66 ?-)))
+            (save-buffer)))))
+    file))
+
+(defun my/books-open ()
+  "Open the ledger."
+  (interactive)
+  (find-file (my/books-ledger)))
+(global-set-key (kbd "C-c b") #'my/books-open)
+
+(defun my/books-accounts (prefix)
+  "Accounts opened in the ledger whose names start with PREFIX."
+  (with-temp-buffer
+    (insert-file-contents (expand-file-name "main.beancount" my/books-directory))
+    (seq-keep (lambda (line)
+                (when (string-match (rx string-start "20" (+ digit) "-" (+ digit) "-"
+                                    (+ digit) " open " (group (+ (not (any " \t;")))))
+                                    line)
+                  (let ((account (match-string 1 line)))
+                    (and (string-prefix-p prefix account) account))))
+              (split-string (buffer-string) "\n" t))))
+
+(defun my/books--posting (account cents)
+  "One posting line for ACCOUNT with CENTS, laid out as beancount-mode's TAB does."
+  (let* ((amount (format "%s%d.%02d" (if (< cents 0) "-" "")
+                        (/ (abs cents) 100) (% (abs cents) 100)))
+         (column (or (bound-and-true-p beancount-number-alignment-column) 52)))
+    (format "  %s%s%s USD\n"
+            account (make-string (- column 2 (length account) (length amount)) ?\s)
+            amount)))
+
+(defun my/books-expense-transaction ()
+  "Ask for a business expense and return it as a beancount transaction.
+Prompts follow the tax checklist: date, vendor, purpose, project, amount,
+business share and the basis for it, receipt.  The business share goes to an
+Expenses account and the rest to Equity:Draws:Personal, so the entry always
+balances.  Used by the C-c c b capture template."
+  (let* ((date (org-read-date nil nil nil "Date"))
+         (vendor (read-string "Vendor: "))
+         (purpose (read-string "Purpose: "))
+         (project (read-string "Project: " nil nil "saas"))
+         (cents (round (* 100 (read-number "Total amount (USD): "))))
+         (pct (read-number "Business share in percent (0-100): " 100))
+         (account (completing-read "Business account: " (my/books-accounts "Expenses:")))
+         (basis (if (= pct 100) "exclusively business"
+                  (read-string "Allocation basis, how you decided: ")))
+         (receipt (read-string "Receipt, path or URL (RET to skip): "))
+         (paid-from (completing-read "Paid from: " (my/books-accounts "Assets:")
+                                     nil t nil nil "Assets:Checking"))
+         (business (round (/ (* cents pct) 100.0)))
+         (personal (- cents business)))
+    (concat
+     (format "%s ! \"%s\" \"%s\"\n" date vendor purpose)
+     (format "  project: \"%s\"\n" project)
+     (format "  business-pct: %d\n" pct)
+     (format "  basis: \"%s\"\n" basis)
+     (unless (string-empty-p receipt) (format "  receipt: \"%s\"\n" receipt))
+     (my/books--posting account business)
+     (unless (zerop personal) (my/books--posting "Equity:Draws:Personal" personal))
+     (my/books--posting paid-from (- cents)))))
+
+;; The package is called beancount-mode but its file is beancount.el and it
+;; provides the `beancount' feature, which is what `my/with-package' and
+;; `with-eval-after-load' look at.
+(my/with-package beancount
+  (setq beancount-use-ido nil)              ; accounts and dates via vertico
+  (with-eval-after-load 'beancount
+    (define-key beancount-mode-map (kbd "C-c C-v") #'beancount-fava)) ; not bound by default
+  ;; Highlight #+begin_src beancount blocks in org (books/CHEATSHEET.org) and
+  ;; edit them with C-c ' in beancount-mode.
+  (with-eval-after-load 'org
+    (add-to-list 'org-src-lang-modes '("beancount" . beancount)))
+  ;; Underline bean-check's findings in the buffer, as for other languages.
+  (with-eval-after-load 'flycheck
+    (flycheck-define-checker beancount
+      "A beancount syntax checker using bean-check."
+      :command ("bean-check" source)
+      :error-patterns ((error line-start (file-name) ":" line ": " (message) line-end))
+      :modes beancount-mode)
+    (add-to-list 'flycheck-checkers 'beancount))
+  (add-hook 'beancount-mode-hook #'flycheck-mode))
 
 ;;;
 ;;; Markdown

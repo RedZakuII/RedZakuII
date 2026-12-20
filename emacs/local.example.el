@@ -39,6 +39,16 @@
 ;;   (setq claude-code-ide-terminal-backend 'ghostel
 ;;         claude-code-ide-enable-execute-code nil))
 
+;;; Pilish (instead of Claude Code) -----------------------------------------
+;; A machine uses this or the section above, never both, so they share C-c C-'.
+;; Pilish is on MELPA (add it to `my/extra-packages'); the CLI it drives is a
+;; pnpm global: pnpm add -g @earendil-works/pi-coding-agent.  When Emacs is
+;; started from systemd there is no login-shell PATH: add pnpm's bin dir to
+;; `exec-path' here (`exec-path-from-shell' only runs on a GUI start).
+;;
+;; (defalias 'pi 'pilish)
+;; (global-set-key (kbd "C-c C-'") #'pilish)   ; C-u: start a named session
+
 ;;; Other things that typically belong here ---------------------------------
 ;; - OS quirks, e.g. (when (eq system-type 'gnu/linux) ...)
 ;; - Work-only tools and keybindings

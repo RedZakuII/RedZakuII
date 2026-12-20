@@ -22,14 +22,20 @@ Anything machine- or employer-specific belongs in the untracked `local.el`.
    `~/projects/RedZakuII/emacs/install.sh` (creates the symlinks; never touches
    `local.el` or `custom.el`).
 2. `cp ~/.emacs.d/local.example.el ~/.emacs.d/local.el`, then edit it (at least
-   the font size). Leave the Claude Code section commented out unless that
-   machine uses Claude Code.
+   the font size). Leave the Claude Code and Pilish sections commented out
+   unless that machine uses them (a machine runs one or the other; both
+   bind `C-c C-'`).
 3. Start Emacs, then run `M-x my/install-missing-packages`. It installs
    everything in `my/core-packages` (see `init.el`) plus anything the machine
    lists in `my/extra-packages`.
 4. Optional tools the config uses when present: `aspell` (spell-check),
    `pandoc` (Markdown preview), `xmllint` (XML formatting; Linux package
    `libxml2-utils`). Missing ones are simply skipped.
+5. Bookkeeping (`~/org/books/`) needs the beancount tools, installed per
+   user with `pipx install beancount beanquery fava`. pipx puts `bean-check`,
+   `bean-query` and `fava` in `~/.local/bin`, which `init.el` adds to
+   `PATH`. Without them the ledger still opens and edits, but nothing is
+   checked and no report runs.
 
 If `local.el` has an error, Emacs reports a warning and still starts.
 
@@ -61,7 +67,8 @@ of the 15-minute mark and of the due time, not to the second. Needs `emacs` and
 
 - **Shared (`init.el`)**: org setup and capture templates, the welcome page,
   completion (vertico/consult/embark), Markdown, Python (eglot if a language server is
-  installed), JSON/XML pretty-printing on `C-c p`, theme and font choice.
+  installed), JSON/XML pretty-printing on `C-c p`, bookkeeping in beancount
+  (`C-c c b` expense capture, flycheck via `bean-check`), theme and font choice.
 - **This work Mac (`local.el`)**: font size, the Claude Code integration
   (claude-code-ide + ghostel, with the pinned commit and the module
   verification steps), and the extra packages those need.
