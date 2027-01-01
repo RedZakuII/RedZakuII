@@ -1,0 +1,26 @@
+#+title: Books
+#+startup: indent
+
+Run a block with =C-c C-c=; results appear below it.  These commands need
+=bean-query= from =pipx install beancount beanquery fava=; =C-c b= opens the
+ledger and =C-c C-l= checks it.
+
+* Check
+#+begin_src sh :results output
+bean-check ~/org/books/main.beancount && echo Balanced
+#+end_src
+
+* Balances
+#+begin_src sh :results output
+bean-query ~/org/books/main.beancount "SELECT account, sum(position) GROUP BY account"
+#+end_src
+
+* Expenses by account
+#+begin_src sh :results output
+bean-query ~/org/books/main.beancount "SELECT account, sum(position) WHERE account ~ '^Expenses' GROUP BY account"
+#+end_src
+
+* Recent transactions
+#+begin_src sh :results output
+bean-query ~/org/books/main.beancount "SELECT date, payee, narration, position ORDER BY date DESC LIMIT 20"
+#+end_src

@@ -1,0 +1,129 @@
+#+title: Pi cheatsheet
+#+subtitle: Prompts, Emacs bridge, and workbench rules
+#+startup: indent
+
+This is the map of the Pi setup in =~/projects/RedZakuII/pi=.  Emacs and Org
+keys are in the [[file:CHEATSHEET.org][Cheatsheet]].
+
+* Slash commands
+Type these inside Pi.  Prompts live in =pi/prompts/<name>.md=; run =/reload= in
+Pi after editing them.
+
+| Command                         | What it does                                                                 |
+|---------------------------------+------------------------------------------------------------------------------|
+| =/capture <task title>=         | Append one TODO to =~/org/inbox.org= through the running Emacs.              |
+| =/checkpoint [list]=            | Snapshot tracked Git files under =refs/pi/checkpoints/=, or list snapshots.   |
+| =/emacs [diagnostics BUFFER]=   | List local Emacs file buffers, or inspect Flymake diagnostics for BUFFER.    |
+| =/handoff [focus]=              | Turn this session into a paste-ready Org subtree with decisions, changes, checks, and a next TODO. |
+| =/inbox=                        | Triage saved =~/org/inbox.org= (read-only).                                  |
+| =/memory [forget preference]=   | Show remembered preferences from =~/.pi/agent/AGENTS.md=, or forget a named one. |
+| =/parallel <question or tasks>= | Launch 2--3 independent read-only Pi subagents.                              |
+| =/plan <goal>=                  | Get an implementation plan from a fresh read-only oracle subagent (no edits). |
+| =/remember <preference>=        | Save a durable preference under Remembered preferences in =~/.pi/agent/AGENTS.md=. |
+| =/remind <title> @ <when>[ private]= | Add a scheduled Org reminder via Emacs; =private= puts it in =calendar.org= with a =:private:= tag. |
+| =/research <question and scope>= | Send a local investigation to a read-only scout subagent.                    |
+| =/review [paths or focus]=      | Independent review of saved files (read-only).                               |
+| =/today=                        | Build a short daily agenda from saved =tasks.org= and =inbox.org= (read-only). |
+| =/web <public question>=        | Search public sources and verify claims; never sends private/local context.  |
+| =/weekly-review=                | Review the last seven days and suggest priorities for the next seven (read-only). |
+| =/workbench=                    | Show the paths the workbench guard protects.                                 |
+
+The review/triage prompts read only saved Org files, so unsaved Emacs buffers
+are not included.
+
+* Reminders from Pi
+- =/remind Standup @ tomorrow 09:30= works out the local date/time in Pi, then
+  calls the Emacs bridge with a normalized =YYYY-MM-DD HH:MM= timestamp.
+- A normal reminder appends one =TODO= with =SCHEDULED:= to
+  =~/org/inbox.org=.
+- With =private= (for example =/remind Dentist @ 2026-12-20 14:00 private=),
+  it appends to =~/org/calendar.org= with the tag =:private:=.  org-caldav
+  turns that tag into =CLASS:PRIVATE= when exporting ICS, while local agenda
+  and reminder timers still see the item.
+- The bridge requires a running Emacs server and a saved, non-stale target
+  buffer; if Emacs is unavailable there are no fallback writes.
+
+* Workbench guard
+The extension lives in =pi/extensions/workbench/=; settings are at the top of
+=config.ts=.
+
+- Protected paths need a one-off approval dialog for each access.  Without a
+  UI (for example =pi --print=) the access is blocked.  The list covers
+  =~/org/private.org=, mail/calendar/Git credentials (=~/.authinfo.gpg=,
+  =~/.authinfo=, =~/.netrc=, =~/.mbsyncrc=, =~/.git-credentials=, =~/.ssh/=,
+  =~/.gnupg/=), and Pi's own credentials (=~/.pi/agent/auth.json=,
+  =models.json=, =mcp.json=, =mcp-auth.json=, =web-search.json=).
+- =read=, =edit=, and =write= on a protected path, =grep=/=find=/=ls= in a
+  protected directory, bash commands naming one, and commands that read or
+  copy a whole directory containing one are gated.
+- Search results over a directory are filtered so lines from protected paths
+  disappear.
+- =/workbench= lists the protected paths.
+
+* Checkpoints
+- Before the first write, edit, or file-changing bash command of a run in a
+  trusted Git repository with a HEAD commit, the extension runs
+  =~/.pi/agent/workbench/checkpoint.sh=.
+- It records tracked files under =refs/pi/checkpoints/= without touching the
+  index.  Untracked files and unsaved Emacs buffers are not included.
+- A checkpoint failure blocks the edit.  Nothing is restored automatically;
+  inspect a checkpoint with =git show REF:path=.
+- =/checkpoint= takes a snapshot manually; =/checkpoint list= lists snapshots.
+- Subagents do not load ambient extensions, so these guards do not reach
+  them.
+
+* Org briefing in ~/org
+- When a Pi session runs in =~/org= or below, the extension adds a
+  =workbench_briefing= section to the system prompt.
+- It asks the running Emacs (via =emacsclient=, 4 second timeout) for today's
+  date, unsaved Org buffers, and open dated items due within 7 days or
+  overdue (up to 25; the rest are counted).
+- If Emacs is not reachable, the briefing falls back to the date and tells Pi
+  to read the saved Org files or use =/today= instead of guessing.
+
+* Emacs bridge
+The script is =~/.pi/agent/workbench/emacs.py= (linked from =pi/scripts/=).
+The prompts call it for you; these are the operations:
+
+| Command                                    | Input on stdin                                | Does                                                        |
+|--------------------------------------------+-----------------------------------------------+-------------------------------------------------------------|
+| =python3 ~/.pi/agent/workbench/emacs.py buffers= | none                                    | List local file buffers: name, mode, saved/modified, line, visible.  No contents. |
+| =python3 ~/.pi/agent/workbench/emacs.py diagnostics= | exact buffer name                       | Return Flymake diagnostics (errors if Flymake is off).      |
+| =python3 ~/.pi/agent/workbench/emacs.py capture= | one printable line (max 500 chars)          | Append a plain TODO to =inbox.org=.                          |
+| =python3 ~/.pi/agent/workbench/emacs.py remind= | title line + =YYYY-MM-DD HH:MM[ private]= line | Append a scheduled TODO to =inbox.org= or =calendar.org=.   |
+
+It only calls the fixed helpers; it does not read buffer contents or run
+arbitrary Lisp.  It talks to the existing Emacs server and never starts
+another one.
+
+* Pilish helpers in Emacs
+Loaded by =local.el= from =emacs/pi-workbench.el=:
+
+- =C-c C-'= starts Pilish; =C-u C-c C-'= starts a named session.  Runs of 60
+  seconds or more notify through =notify-send= when available.
+- Pilish chat and input buffers are centred at 100 columns with slightly
+  looser line spacing.
+- In a transcript, =t= or =C-c C-v= toggles quiet mode (hides thinking and
+  completed tool bodies); =TAB= toggles the block at point.  The choice is
+  remembered for the Emacs session.
+- =my/pi-agenda-brief= produces the JSON briefing; =my/pi-capture=,
+  =my/pi-remind=, =my/pi-buffers=, and =my/pi-diagnostics= back the bridge.
+- For private calendar entries, the org-caldav ICS export hook adds
+  =CLASS:PRIVATE= to events tagged =:private:=.
+
+* Daily Org git snapshot
+- =pi/scripts/org-autocommit-install.sh= installs a systemd user timer
+  =org-autocommit.timer= (daily at 21:00, persistent, catches up after
+  downtime) that runs =org-autocommit.sh=.
+- The script commits =~/org= only if it is a git repository (has =.git=) and
+  tracked/untracked content changed; otherwise it exits quietly.  Log:
+  =journalctl --user -u org-autocommit=.  Remove with =--uninstall=.
+
+* Changing the Pi package
+- Prompts: edit, then =/reload= in Pi.  The file name is the slash command.
+- Workbench syntax and guards: =cd ~/projects/RedZakuII/pi && node --test test/=
+  then =/reload=.
+- Version: raise =version= in =pi/package.json= and add an entry to
+  =pi/CHANGELOG.md=.
+- Install/register on a machine: =~/projects/RedZakuII/pi/install.sh=;
+  standing rules template: =pi/AGENTS.example.md=.

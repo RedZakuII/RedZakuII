@@ -1,0 +1,34 @@
+#+title: Welcome
+#+subtitle: Org starter page
+#+startup: indent
+
+# This page opens at startup when it exists.  Edit it freely, or set
+# `initial-buffer-choice' in local.el to start somewhere else.
+
+* Where things live
+- [[file:inbox.org][Inbox]] --- quick capture, triage later.
+- [[file:tasks.org][Tasks]] --- organized tasks shown in the agenda and reminders.
+- [[file:ideas.org][Ideas]] --- thoughts and ideas.
+- =~/org/drafts/= --- one file per letter or proposal.
+- =~/org/roam/= --- linked notes.
+- [[file:CHEATSHEET.org][Cheatsheet]] --- all Emacs/Org keys and workflows.
+- [[file:PI-CHEATSHEET.org][Pi cheatsheet]] --- Pi prompts, Emacs bridge, and workbench rules.
+- [[file:books/CHEATSHEET.org][Books]] --- plain-text bookkeeping with Beancount.
+
+* Keys
+| Key             | What it does                                                               |
+|-----------------+----------------------------------------------------------------------------|
+| =C-c c=         | Capture menu: task, idea, note, email, Slack, reminder, clipboard, expense |
+| =C-c a=         | Agenda                                                                     |
+| =C-c a n=       | Agenda plus NEXT actions                                                   |
+| =C-c C-w=       | Refile the entry at point (in Org)                                         |
+| =C-c d=         | New draft                                                                  |
+| =C-c b=         | Open the ledger                                                            |
+| =C-c n f/i/l/c= | Org-roam: find, insert, buffer, capture                                    |
+| =C-c L=         | Paste a URL as an Org link                                                 |
+| =C-x g=         | Magit status                                                               |
+
+* Remember
+- Captures land in =inbox.org=; refile things once you know where they belong.
+- Org-roam notes live in =roam/=; =C-c n f= finds a note by title.
+- Bookkeeping expenses: =C-c c b= then =C-c C-c= to keep; see the [[file:books/CHEATSHEET.org][Books cheatsheet]].

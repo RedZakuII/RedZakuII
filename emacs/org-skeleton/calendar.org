@@ -1,0 +1,5 @@
+#+title: Calendar
+
+# Private and synced calendar entries live here.  Pi reminders saved with the
+# :private: tag are written to this file; org-caldav keeps it in sync when
+# configured.

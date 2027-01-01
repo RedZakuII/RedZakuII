@@ -14,6 +14,7 @@ Anything machine- or employer-specific belongs in the untracked `local.el`.
 | `early-init.el` | yes (symlinked) | Runs before `init.el`. Contains a macOS-only native-compilation workaround (guarded, so it does nothing elsewhere). |
 | `local.example.el` | yes (symlinked) | Template for `local.el`. |
 | `pi-workbench.el` | yes (symlinked) | Helpers for the Pi coding agent on a machine that runs Pilish: Org capture and reminders through the running Emacs, chat styling, and the agenda brief its extension reads. `local.el` loads it (see `local.example.el`). |
+| `org-skeleton/` | yes | Starter files seeded into `~/org/` on first start (when `~/org` does not exist), and by `M-x my/org-seed`. |
 | `local.el` | **no** | This machine's settings: screen size, work-only tools, OS quirks. Loaded last, so it overrides anything in `init.el`. |
 | `custom.el` | **no** | Emacs' Custom state (saved themes, installed-package list). Per-machine, so not shared. |
 
@@ -26,9 +27,14 @@ Anything machine- or employer-specific belongs in the untracked `local.el`.
    the font size). Leave the Claude Code and Pilish sections commented out
    unless that machine uses them (a machine runs one or the other; both
    bind `C-c C-'`).
-3. Start Emacs, then run `M-x my/install-missing-packages`. It installs
-   everything in `my/core-packages` (see `init.el`) plus anything the machine
-   lists in `my/extra-packages`.
+3. Start Emacs. If `~/org` does not exist, Emacs seeds it from `org-skeleton/`
+   on this first start (inbox, tasks, ideas, calendar, welcome, Emacs and Pi
+   cheatsheets, and the books ledger/reports/cheatsheet). Later,
+   `M-x my/org-seed` fills in missing starter files without touching existing
+   ones; `C-u M-x my/org-seed` overwrites existing files with the templates.
+   Then run `M-x my/install-missing-packages`. It installs everything in
+   `my/core-packages` (see `init.el`) plus anything the machine lists in
+   `my/extra-packages`.
 4. Optional tools the config uses when present: `aspell` (spell-check),
    `pandoc` (Markdown preview), `xmllint` (XML formatting; Linux package
    `libxml2-utils`). Missing ones are simply skipped.

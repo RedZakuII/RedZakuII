@@ -1,0 +1,5 @@
+#+title: Tasks
+
+# Organized tasks live here.  The agenda and reminders watch this file.
+# Timed SCHEDULED/DEADLINE items notify 15 and 5 minutes before; add a
+# repeater (e.g. +1w) for recurring items.

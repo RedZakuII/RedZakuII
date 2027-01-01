@@ -1,0 +1,3 @@
+#+title: Ideas
+
+# Thoughts and ideas live here.  Refile entries here with C-c C-w.

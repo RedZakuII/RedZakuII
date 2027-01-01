@@ -1,0 +1,4 @@
+#+title: Inbox
+
+# Quick captures land here (C-c c).  Triage with C-c C-w.
+# Tasks usually go to tasks.org; ideas to ideas.org; long-form notes to roam/.

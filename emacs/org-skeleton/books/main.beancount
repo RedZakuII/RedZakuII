@@ -1,0 +1,18 @@
+;; Personal books -- edit accounts and dates for your situation.
+;; Check from Emacs with C-c C-l, or run: bean-check ~/org/books/main.beancount
+
+option "operating_currency" "USD"
+
+2000-01-01 open Assets:Checking USD
+2000-01-01 open Assets:Savings USD
+2000-01-01 open Equity:Opening-Balances USD
+2000-01-01 open Equity:Draws:Personal USD
+2000-01-01 open Expenses:General USD
+2000-01-01 open Expenses:Software USD
+2000-01-01 open Expenses:Travel USD
+2000-01-01 open Income:Salary USD
+
+;; When you know your starting balance, add an opening transaction:
+;; 2026-01-01 * "Opening balance"
+;;   Assets:Checking             1000.00 USD
+;;   Equity:Opening-Balances    -1000.00 USD

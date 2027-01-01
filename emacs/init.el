@@ -23,7 +23,7 @@
   '(exec-path-from-shell magit flycheck markdown-mode olivetti org-modern org-appear
     org-cliplink org-roam vertico orderless marginalia consult embark embark-consult
     kotlin-mode go-mode yaml-mode dockerfile-mode jsonnet-mode groovy-mode ini-mode
-    sly beancount-mode)
+    sly beancount)
   "Packages the shared config uses.")
 
 (defvar my/extra-packages nil
@@ -140,6 +140,51 @@ never breaks startup."
 (setq org-directory "~/org/"
       org-default-notes-file "~/org/inbox.org"
       org-agenda-files '("~/org/inbox.org" "~/org/tasks.org"))
+
+;; Org starter skeleton
+;; `install.sh' links init.el from the repo, next to org-skeleton/.  On a new
+;; machine (where ~/org does not exist yet) the starter files are copied in on
+;; first start.  M-x my/org-seed fills in missing files later; C-u M-x
+;; my/org-seed overwrites existing ones with the templates.
+(defvar my/org-skeleton-directory
+  (let ((this (or load-file-name buffer-file-name
+                  (expand-file-name "init.el" user-emacs-directory))))
+    (expand-file-name "org-skeleton"
+                      (file-name-directory (file-truename this))))
+  "Starter files copied into `org-directory' by `my/org-seed'.")
+
+(defun my/org-seed (&optional overwrite)
+  "Seed `org-directory' from `my/org-skeleton-directory'.
+Creates missing directories and copies template files that are absent;
+existing files are left alone.  With prefix argument OVERWRITE, replace
+existing files with the templates."
+  (interactive "P")
+  (let ((root (expand-file-name org-directory))
+        (skeleton (file-truename my/org-skeleton-directory))
+        (count 0))
+    (unless (file-directory-p skeleton)
+      (user-error "Org skeleton directory not found: %s" skeleton))
+    (dolist (dir '("drafts" "roam" "books"))
+      (make-directory (expand-file-name dir root) t))
+    (dolist (from (directory-files-recursively skeleton ""))
+      (let* ((rel (file-relative-name from skeleton))
+             (to (expand-file-name rel root)))
+        (when (or overwrite (not (file-exists-p to)))
+          (make-directory (file-name-directory to) t)
+          (copy-file from to t)
+          (setq count (1+ count)))))
+    (if (zerop count)
+        (message "Org seed: nothing to do in %s" root)
+      (message "Org seed: wrote %d file(s) to %s" count root))))
+
+(unless (file-directory-p (expand-file-name org-directory))
+  (condition-case err
+      (my/org-seed)
+    (error (display-warning
+            'org
+            (format "Could not seed %s: %s"
+                    org-directory (error-message-string err))
+            :warning))))
 
 (global-set-key (kbd "C-c c") 'org-capture)
 (global-set-key (kbd "C-c L") 'org-cliplink)  ; paste a URL as an org link with its title
@@ -286,9 +331,11 @@ KEYS selects the capture template; nil shows the template menu."
 
 (defun my/appt-rebuild ()
   "Rebuild the appointment list from the agenda files, quietly."
-  (when (my/org-agenda-files-existing)
-    (let ((inhibit-message t))
-      (ignore-errors (org-agenda-to-appt t)))))
+  (let ((files (my/org-agenda-files-existing)))
+    (when files
+      (let ((inhibit-message t)
+            (org-agenda-files files))
+        (ignore-errors (org-agenda-to-appt t))))))
 
 (defun my/org-due-summary ()
   "Notify with a count of open items that are overdue or due/scheduled today."
@@ -402,6 +449,7 @@ KEYS selects the capture template; nil shows the template menu."
 ;; Loaded lazily, links to roam notes fail in any fresh session with
 ;; "Cannot find entry with ID", falling back to the sparse `org-id-locations'.
 (my/with-package org-roam
+  (make-directory org-roam-directory t)
   (require 'org-roam)
   (org-roam-db-autosync-mode 1))
 
@@ -504,8 +552,9 @@ balances.  Used by the C-c c b capture template."
      (unless (zerop personal) (my/books--posting "Equity:Draws:Personal" personal))
      (my/books--posting paid-from (- cents)))))
 
-;; The package is called beancount-mode but its file is beancount.el and it
-;; provides the `beancount' feature, which is what `my/with-package' and
+;; The NonGNU ELPA package is called `beancount' (not beancount-mode).  Its
+;; file is beancount.el; it defines `beancount-mode' and provides the
+;; `beancount' feature, which is what `my/with-package' and
 ;; `with-eval-after-load' look at.
 (my/with-package beancount
   (setq beancount-use-ido nil)              ; accounts and dates via vertico

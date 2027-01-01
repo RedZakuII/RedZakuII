@@ -1,0 +1,156 @@
+#+title: Cheatsheet
+#+subtitle: Emacs, Org, reminders, and the rest of the workbench
+#+startup: indent
+
+This is the map of the local Emacs setup.  Bookkeeping has its own
+[[file:books/CHEATSHEET.org][Books cheatsheet]] and the Pi agent has the
+[[file:PI-CHEATSHEET.org][Pi cheatsheet]].
+
+* Where things live
+| Path                              | Purpose                                                |
+|-----------------------------------+--------------------------------------------------------|
+| =~/org/inbox.org=                 | Quick capture, triage later.                           |
+| =~/org/tasks.org=                 | Organized tasks shown in the agenda and reminders.     |
+| =~/org/ideas.org=                 | Thoughts and ideas.                                    |
+| =~/org/calendar.org=              | Private/synced calendar entries (Pi =private= reminders). |
+| =~/org/drafts/=                   | One file per letter or proposal.                       |
+| =~/org/roam/=                     | Linked Org-roam notes.                                 |
+| =~/org/books/=                    | Beancount ledger, reports, and cheatsheet.             |
+| =~/org/welcome.org=               | Starter page opened at startup.                        |
+| =~/org/CHEATSHEET.org=            | This file.                                             |
+| =~/org/PI-CHEATSHEET.org=         | Pi prompts, Emacs bridge, and workbench rules.         |
+| =~/projects/RedZakuII/emacs/=     | Shared config, =install.sh=, and =reminders/=.         |
+| =~/.emacs.d/local.el=             | Machine-only settings, not tracked in git.             |
+
+* Capture
+Open the capture menu with =C-c c=, then press the template key.  Finish with
+=C-c C-c=; cancel with =C-c C-k=.
+
+| Key | Template         | Destination                               |
+|-----+------------------+-------------------------------------------|
+| =t= | Task             | =~/org/inbox.org= (=TODO=)                 |
+| =i= | Idea             | =~/org/ideas.org=                         |
+| =n= | Note             | =~/org/inbox.org=                         |
+| =e= | Email follow-up  | =~/org/inbox.org= (tagged =:email:=)       |
+| =s= | Slack follow-up  | =~/org/inbox.org= (tagged =:slack:=)       |
+| =r= | Reminder         | =~/org/inbox.org= with =SCHEDULED=        |
+| =c= | Clipboard        | =~/org/inbox.org=, quoting the newest kill |
+| =b= | Bookkeeping      | =~/org/books/main.beancount= (expense)     |
+
+- A small clipboard capture frame can be opened from outside Emacs with
+  =emacsclient --eval '(my/org-capture-frame "c")'= (the work Mac's hotkey
+  script wraps this).
+- Captures land in =inbox.org=; refile them once you know where they belong.
+
+* Tasks, refile, and agenda
+- TODO states: =TODO=, =NEXT=, =WAITING=, and done =DONE= / =CANCELLED=.
+  Use =C-c C-t= on a heading to change state; =WAITING= and =CANCELLED= ask
+  for a note.
+- Refile the entry at point with =C-c C-w=: targets =inbox.org= / =tasks.org=
+  (up to level 2) and =ideas.org= (up to level 2).
+- Agenda: =C-c a= opens the agenda menu; =C-c a n= shows the weekly agenda plus
+  all =NEXT= actions.
+- Store a link with =C-c l=, insert it with =C-c C-l=, or paste a URL with its
+  page title using =C-c L=.
+
+* Reminders and alerts
+- A timestamp with a clock time alerts 15 minutes before and again 5 minutes
+  before: =SCHEDULED: <2026-12-15 Tue 09:30>=.  Add a repeater such as =+1w=
+  for recurring items.
+- A due/overdue summary appears shortly after startup, again at 09:00, and
+  refreshes when an agenda file is saved or at midnight.
+- =C-c c r= creates a reminder in =inbox.org=.  Pi's =/remind= adds one too
+  (see the [[file:PI-CHEATSHEET.org][Pi cheatsheet]]).
+- While Emacs is closed, install the background checker if wanted:
+  - Linux: =~/projects/RedZakuII/emacs/reminders/install-linux.sh= installs
+    =org-reminders.timer=; it checks every 2 minutes.  Log:
+    =journalctl --user -u org-reminders=.  Remove with =--uninstall=.
+  - macOS: =install-macos.sh= installs the launchd agent
+    =local.org-reminders=; log: =~/Library/Logs/org-reminders.log=.
+  - It watches =~/org/inbox.org= and =~/org/tasks.org=, does nothing while
+    the GUI Emacs server is running, and remembers sent alerts in
+    =~/.local/state/org-reminders/=.
+
+* Drafts and linked notes
+- =C-c d= prompts for a title and creates
+  =~/org/drafts/<slug>.org= with =#+title:= and =#+date:=.
+- Org-roam notes live in =~/org/roam/=; the database syncs automatically:
+  - =C-c n f= find a note by title
+  - =C-c n i= insert a link to a note
+  - =C-c n l= toggle the backlinks buffer
+  - =C-c n c= capture a new note
+
+* Reading and editing
+- Org buffers use a centred 82-column olivetti view, hard-wrap at 80 columns,
+  spell-check (=aspell=), org-modern styling, and org-appear emphasis previews.
+  - =C-c '= edits a source block in its mode; =C-c C-c= runs it.
+  - Babel supports =emacs-lisp=, =shell=, =python=, and =lisp=.  Common Lisp
+    uses SLY/SBCL when both are installed.
+  - Type ="<s TAB"= for Org-tempo template shortcuts.
+- Markdown uses soft wrapping, olivetti, and spell-check:
+  - =C-c C-c l= live preview (needs =pandoc=)
+  - =C-c C-c p= preview in the browser
+- JSON/XML: =C-c p= pretty-prints the region or whole buffer, detecting which
+  format it is.  =M-x my/pretty-json=, =my/minify-json=, and =my/pretty-xml=
+  force one format.  XML needs =xmllint=.
+- Python: eglot starts automatically when a language server
+  (=pyright-langserver=, =basedpyright-langserver=, =pylsp=,
+  =jedi-language-server=, or =ruff=) is installed.
+- Kotlin: flycheck runs on.  Java: 4-space Stroustrup indentation.
+  Programming modes get line numbers and electric pairs; tabs are spaces
+  globally.
+- =M-x shell= enables ANSI colours in shell buffers.
+
+* Buffers, search, and Git
+| Key                | Command                                             |
+|--------------------+-----------------------------------------------------|
+| =C-x b=            | consult-buffer: buffers, recent files, bookmarks    |
+| =M-y=              | consult-yank-pop: browse the kill ring              |
+| =M-s l=            | consult-line: search lines in the current buffer    |
+| =M-s g=            | consult-grep: grep the project                      |
+| =M-g i=            | consult-imenu: jump to a function or heading        |
+| =C-.=              | embark-act: act on the thing at point               |
+| =C-c <left>/<right>= | winner-undo / winner-redo window layouts          |
+| =C-x g=            | Magit status                                        |
+
+* Bookkeeping
+The ledger is =~/org/books/main.beancount=, saved reports are in
+=~/org/books/books.org=, and the full workflow is in the
+[[file:books/CHEATSHEET.org][Books cheatsheet]].
+
+| Key         | What it does                                                   |
+|-------------+----------------------------------------------------------------|
+| =C-c b=     | Open the ledger (adds a year divider when the year rolls over) |
+| =C-c c b=   | Capture a business expense from anywhere                       |
+| =C-c C-l=   | Check the ledger with =bean-check= (flycheck underlines errors too) |
+| =C-c C-q=   | Query the ledger with =bean-query=                             |
+| =C-c C-v=   | Open the Fava dashboard                                        |
+
+Install the command-line tools per user with
+=pipx install beancount beanquery fava=.
+
+* Pi in Emacs
+The full command list and workbench rules are in the
+[[file:PI-CHEATSHEET.org][Pi cheatsheet]].
+
+- =C-c C-'= starts Pi in Pilish; =C-u C-c C-'= starts a named session.
+  (On a machine configured for Claude Code instead, the same key opens it.)
+- In a Pilish transcript, =t= or =C-c C-v= toggles quiet mode (hides
+  thinking/completed tool bodies); =TAB= toggles the block at point.
+- Long Pilish runs (60 seconds or more) send a desktop notification when they
+  return, when =notify-send= is available.
+
+* Maintenance and housekeeping
+- Packages: =M-x my/install-missing-packages= installs everything in
+  =my/core-packages= plus this machine's =my/extra-packages=.
+- Seed/refresh notes: =M-x my/org-seed= copies missing starter files from
+  =emacs/org-skeleton/= and leaves existing notes alone.  =C-u M-x my/org-seed=
+  overwrites existing starter files with the templates.
+- Machine settings live in =~/.emacs.d/local.el= (start from
+  =local.example.el=); a broken =local.el= warns but does not stop startup.
+- Backups go to =~/.saves/= and auto-saves to =~/.saves/auto-save/=; lock files
+  are disabled.
+- Emacs restores the last cursor position, recent files, and minibuffer
+  history, and reverts files changed on disk automatically.
+- More setup notes: =~/projects/RedZakuII/emacs/README.md= and
+  =~/projects/RedZakuII/pi/README.md=.

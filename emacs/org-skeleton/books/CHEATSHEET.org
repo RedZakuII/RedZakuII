@@ -1,0 +1,38 @@
+#+title: Bookkeeping cheatsheet
+#+startup: indent
+
+Plain-text double-entry books live in ~/org/books/:
+- [[file:main.beancount][main.beancount]] --- the ledger (Beancount syntax).
+- [[file:books.org][books.org]] --- saved reports (run a block with =C-c C-c=).
+
+* Opening and checking
+- =C-c b= opens the ledger (adds a year divider when the year changes).
+- =C-c C-l= checks it with =bean-check=, and Flycheck underlines errors as you type.
+- =C-c C-q= queries it; =C-c C-v= opens Fava.
+- =C-c c b= captures an expense from anywhere.
+
+* Expense capture (=C-c c b=)
+Prompts follow the tax checklist:
+1. Date and vendor, purpose, project.
+2. Total amount (USD), business share (0-100%) and allocation basis.
+3. Receipt path or URL (optional).
+4. Business account (Expenses:...) and paid-from account (Assets:...).
+
+The business share posts to the chosen Expenses account, the personal share to
+=Equity:Draws:Personal=, and the full amount is credited from paid-from, so the
+entry always balances.  Then =C-c C-c= keeps it; =C-c C-k= cancels.
+
+* Accounts
+Open accounts in =main.beancount= with:
+#+begin_src beancount
+2026-01-01 open Expenses:Software USD
+#+end_src
+The starter ledger includes Assets:Checking, Assets:Savings,
+Equity:Opening-Balances, Equity:Draws:Personal, Expenses:General,
+Expenses:Software, Expenses:Travel and Income:Salary.  The expense capture
+picks up every open Expenses: and Assets: account from the ledger.
+
+* Useful tools
+- =bean-check ~/org/books/main.beancount= (or =C-c C-l=)
+- =bean-query ~/org/books/main.beancount "SELECT account, sum(position) GROUP BY account"=
+- =fava ~/org/books/main.beancount=
